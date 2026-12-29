@@ -2,18 +2,32 @@
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0b4a35" />
     <title>제약·바이오 브리핑</title>
   </head>
   <body>
     <header>
-      <h1>제약·바이오 브리핑</h1>
-      <p id="fresh"></p>
+      <div class="bar">
+        <h1>제약·바이오 브리핑</h1>
+        <button id="refresh" class="ghost" type="button" aria-label="새로고침">새로고침</button>
+      </div>
+      <p id="day" class="day"></p>
+      <div id="stats" class="stats"></div>
       <p id="status" role="status">뉴스를 불러오는 중…</p>
     </header>
-    <nav id="tabs" aria-label="뉴스 분야"></nav>
-    <main id="articles"></main>
+    <nav aria-label="뉴스 분야">
+      <div id="tabs" class="tabs"></div>
+      <div class="tools">
+        <input id="search" type="search" placeholder="기사 검색 (예: 동구, GMP, 허가)" aria-label="기사 검색" />
+        <label class="toggle"><input id="unread" type="checkbox" /> 안 읽은 것만</label>
+      </div>
+    </nav>
+    <main>
+      <div id="listHead" class="list-head"></div>
+      <div id="articles"></div>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

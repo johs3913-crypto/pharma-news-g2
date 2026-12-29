@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { problem } from './health.mjs';
-import { buildCategories, hasSummary, isDue, isSameStory, parseDate, parseRss, shorten } from './lib.mjs';
+import { TOP_RULES } from './config.mjs';
+import { buildCategories, buildTop, hasSummary, isDue, isSameStory, parseDate, parseRss, shorten, tagOf } from './lib.mjs';
 
 test('시간대 없는 날짜는 한국 시간', () => {
   assert.equal(new Date(parseDate('2026-12-29 18:15:08')).toISOString(), '2026-12-29T09:15:08.000Z');
@@ -69,4 +70,41 @@ test('수집 결과가 부실할 때만 알림', () => {
   assert.equal(problem(news(85, 1)), '');
   assert.match(problem(news(12, 0)), /12건/);
   assert.match(problem(news(85, 20)), /20곳/);
+});
+
+test('기사 꼬리표', () => {
+  assert.equal(tagOf('동구바이오제약 GMP 적합판정 취소 소송 항소'), 'GMP');
+  assert.equal(tagOf('식약처, 비만 신약 품목허가'), '허가');
+  assert.equal(tagOf('FDA approves new drug for lupus'), '허가');
+  assert.equal(tagOf('한미약품 비만 신약 임상 3상 성공'), '임상');
+  assert.equal(tagOf('알테오젠, 1조 기술수출 계약'), '계약');
+  assert.equal(tagOf('제목에 단서 없음', '3분기 매출이 늘었다'), '실적');
+  assert.equal(tagOf('평범한 소식'), '');
+});
+
+test('오늘의 핵심: 동구바이오 소식이 맨 앞, 분야별 개수 제한, 하루 지난 기사 제외', () => {
+  const now = Date.parse('2026-12-30T02:00:00Z');
+  const item = (title, tag, hoursAgo) => ({ title, tag, summary: 's', source: 's', link: `https://x/${title}`,
+    time: new Date(now - hoursAgo * 3_600_000).toISOString(), isNew: hoursAgo < 24 });
+  const cats = [
+    { id: 'donggu', name: '동구바이오제약', items: [item('동구 신제품', '', 40)] },
+    { id: 'bio', name: '바이오', items: [item('a', '허가', 1), item('b', '임상', 2), item('c', 'M&A', 3), item('old', '허가', 30)] },
+    { id: 'global', name: '글로벌', items: [item('g1', '허가', 1), item('g2', '허가', 2)] },
+  ];
+  const top = buildTop(cats, TOP_RULES, now, 8);
+  assert.equal(top[0].title, '동구 신제품');
+  assert.equal(top[0].category, '동구바이오제약');
+  assert.deepEqual(top.map((a) => a.title), ['동구 신제품', 'a', 'c', 'g1']);
+  assert.equal('score' in top[0], false);
+});
+
+test('펼쳐 읽는 기사 앞부분은 요약보다 길고 500자 이내', () => {
+  const now = Date.now();
+  const long = `${'가나다라마바사아자차 '.repeat(8)}했다. `.repeat(10);
+  const a = { title: 'GMP 소식', summary: long, link: 'https://x', source: 's', time: now - 1000 };
+  const [cat] = buildCategories([{ id: 'a', name: 'a', days: 1, match: /GMP/ }], [a], {}, now, 5);
+  const item = cat.items[0];
+  assert.ok(item.body.length > item.summary.length);
+  assert.ok(item.body.length <= 500);
+  assert.ok(item.body.endsWith('했다.'));
 });

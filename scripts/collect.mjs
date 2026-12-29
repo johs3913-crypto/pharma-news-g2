@@ -1,8 +1,8 @@
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CATEGORIES, FEEDS, MAX_PER_CATEGORY } from './config.mjs';
-import { buildCategories, parseRss } from './lib.mjs';
+import { CATEGORIES, FEEDS, MAX_PER_CATEGORY, TOP_COUNT, TOP_RULES } from './config.mjs';
+import { buildCategories, buildTop, parseRss } from './lib.mjs';
 
 export const NEWS_FILE = fileURLToPath(new URL('../public/news.json', import.meta.url));
 
@@ -52,11 +52,12 @@ export async function collect() {
   const categories = buildCategories(CATEGORIES, feedArticles, search, now, MAX_PER_CATEGORY);
   if (!categories.some((c) => c.items.length)) throw new Error('수집된 기사가 없어 기존 뉴스를 유지합니다');
 
-  const news = { generatedAt: new Date(now).toISOString(), failed, categories };
+  const top = buildTop(categories, TOP_RULES, now, TOP_COUNT);
+  const news = { generatedAt: new Date(now).toISOString(), failed, top, categories };
   await mkdir(dirname(NEWS_FILE), { recursive: true });
   await writeFile(`${NEWS_FILE}.tmp`, JSON.stringify(news, null, 1), 'utf8');
   await rename(`${NEWS_FILE}.tmp`, NEWS_FILE);
-  console.log(`수집 완료: ${categories.map((c) => `${c.name} ${c.items.length}`).join(', ')}`);
+  console.log(`수집 완료: 핵심 ${top.length}, ${categories.map((c) => `${c.name} ${c.items.length}`).join(', ')}`);
   return news;
 }
 

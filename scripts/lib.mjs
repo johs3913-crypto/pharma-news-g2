@@ -1,6 +1,8 @@
-import { NOISE, STOCK_NOISE } from './config.mjs';
+import { NOISE, STOCK_NOISE, TAGS } from './config.mjs';
 
 const DAY = 86_400_000;
+/** 펼쳐 읽는 기사 앞부분의 최대 길이. 언론사가 RSS로 제공하는 범위 안에서만 씀 */
+export const BODY_MAX = 500;
 const NAMED = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', hellip: '…',
   lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—',
@@ -108,14 +110,45 @@ export function buildCategories(categories, feedArticles, searchArticles, now, m
       items.push({
         title: a.title,
         summary: shorten(a.summary),
+        // 안경과 휴대폰에서 펼쳐 읽는 기사 앞부분. 전문은 원문 링크로 봄
+        body: shorten(a.summary, BODY_MAX),
         source: a.source,
         link: a.link,
         time: new Date(a.time).toISOString(),
         isNew: now - a.time < DAY,
+        tag: tagOf(a.title, a.summary),
       });
     }
     return { id: cat.id, name: cat.name, items };
   });
+}
+
+/** 기사 성격 꼬리표(허가, 임상, GMP 등). 제목을 먼저 보고, 없으면 요약문을 봄 */
+export function tagOf(title, summary = '') {
+  return (TAGS.find((t) => t.match.test(title)) ?? TAGS.find((t) => t.match.test(summary)))?.name ?? '';
+}
+
+const WEIGHT = Object.fromEntries(TAGS.map((t) => [t.name, t.weight]));
+
+/**
+ * 분야별로 고른 기사 중 '오늘의 핵심'을 뽑음.
+ * 꼬리표 가중치 + 분야 가산점 순, 같으면 최신순. 기본은 24시간 안의 기사만.
+ */
+export function buildTop(categories, rules, now, count) {
+  const pool = [];
+  for (const cat of categories) {
+    const rule = { bonus: 0, max: 2, days: 1, ...rules[cat.id] };
+    cat.items
+      .filter((a) => now - Date.parse(a.time) < rule.days * DAY)
+      .map((a) => ({ ...a, category: cat.name, score: (WEIGHT[a.tag] ?? 0) + rule.bonus }))
+      .sort((a, b) => b.score - a.score || Date.parse(b.time) - Date.parse(a.time))
+      .slice(0, rule.max)
+      .forEach((a) => pool.push(a));
+  }
+  return pool
+    .sort((a, b) => b.score - a.score || Date.parse(b.time) - Date.parse(a.time))
+    .slice(0, count)
+    .map(({ score, ...a }) => a);
 }
 
 /** 가장 최근의 오전 11시(KST = 02:00 UTC) 이후로 수집한 적이 없으면 true */

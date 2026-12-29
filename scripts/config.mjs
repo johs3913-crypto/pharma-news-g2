@@ -30,6 +30,39 @@ export const FEEDS = [
 
 export const MAX_PER_CATEGORY = 12;
 
+/** 첫 화면 '오늘의 핵심'에 올릴 기사 수 */
+export const TOP_COUNT = 8;
+
+/**
+ * 기사 성격 꼬리표. 위에서부터 먼저 맞는 하나만 붙습니다.
+ * weight가 클수록 '오늘의 핵심'에 먼저 오릅니다.
+ */
+export const TAGS = [
+  { name: 'GMP', weight: 5, match: /GMP|적합판정|행정처분|업무\s?정지|회수|불순물|warning letter|recall/i },
+  { name: '허가', weight: 4, match: /허가|승인|급여\s?등재|approv|clearance|\bEUA\b/i },
+  { name: 'M&A', weight: 4, match: /인수|합병|M&A|acqui|merger|buyout/i },
+  { name: '계약', weight: 3, match: /기술\s?수출|기술\s?이전|라이선스|license|계약|수주|공급|partnership|\bdeal\b/i },
+  { name: '임상', weight: 3, match: /임상|탑라인|topline|\bphase\b|trials?\b/i },
+  { name: '실적', weight: 2, match: /실적|매출|영업이익|순이익|흑자|적자|earnings|revenue/i },
+  { name: '수출', weight: 2, match: /수출|해외\s?진출|글로벌\s?진출/ },
+  { name: '정책', weight: 2, match: /약가|정책|복지부|심평원|식약처|규제|법안|개정|guidance|\bFDA\b|\bEMA\b/i },
+];
+
+/**
+ * '오늘의 핵심'에서 분야별 가산점과 최대 개수.
+ * 업무상 동구바이오제약 소식은 늘 맨 앞에 오도록 크게 가산하고, 며칠 지난 기사도 올립니다.
+ */
+export const TOP_RULES = {
+  donggu: { bonus: 10, max: 3, days: 3 },
+  'donggu-gmp': { bonus: 10, max: 2, days: 7 },
+  gmp: { bonus: 2, max: 2 },
+  booster: { bonus: 2, max: 2 },
+  device: { bonus: 2, max: 2 },
+  bio: { bonus: 1, max: 2 },
+  pharma: { bonus: 1, max: 2 },
+  global: { bonus: 0, max: 1 },
+};
+
 /** 주가 단신은 회사 뉴스를 뺀 모든 분야에서 제외합니다. */
 export const STOCK_NOISE = /특징주|주가|株|브랜드\s?평판|급등|급락|상한가|하한가|장중|강세|약세|목표주가/;
 
@@ -49,7 +82,7 @@ export const CATEGORIES = [
     id: 'donggu',
     name: '동구바이오제약',
     days: 30,
-    queries: ['동구바이오제약', '동구바이오제약 실적', '동구바이오제약 신제품', '동구바이오제약 큐리언트'],
+    queries: ['동구바이오제약', '동구바이오제약 실적', '동구바이오제약 신제품', '동구바이오제약 큐리언트', '동구바이오제약 공시', '동구바이오제약 계약'],
     match: /동구바이오/,
     matchSummary: true,
     allowStock: true,
