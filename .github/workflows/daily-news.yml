@@ -11,7 +11,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write # 마지막 단계에서 실행 시각을 기록
   pages: write
   id-token: write
 
@@ -43,3 +43,16 @@ jobs:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v5
+      # 60일간 커밋이 없으면 예약이 꺼지므로 매일 실행 시각을 남김. 수집이 실패한 날에도 기록함.
+      # GITHUB_TOKEN으로 올린 커밋은 워크플로를 다시 실행시키지 않음
+      - name: Record run time
+        if: ${{ !cancelled() }}
+        run: |
+          TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST' > last-run.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add last-run.txt
+          git diff --cached --quiet && exit 0
+          git commit -m 'Record daily run'
+          git pull --rebase origin main
+          git push origin HEAD:main
