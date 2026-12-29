@@ -1,0 +1,26 @@
+{
+  "name": "pharma-news-g2",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test scripts/lib.test.mjs",
+    "collect": "node scripts/collect.mjs",
+    "build": "tsc && vite build",
+    "start": "npm run build && node scripts/server.mjs",
+    "sim": "evenhub-simulator http://localhost:5173",
+    "qr": "evenhub qr --port 5173"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@evenrealities/even_hub_sdk": "^0.0.16"
+  },
+  "devDependencies": {
+    "@evenrealities/evenhub-cli": "^0.3.2",
+    "@evenrealities/evenhub-simulator": "^0.9.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
