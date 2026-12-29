@@ -4,7 +4,7 @@ import {
   type EvenAppBridge,
   type EvenHubEvent,
 } from '@evenrealities/even_hub_sdk';
-import { formatTime, type News } from './news';
+import { formatTime, isStale, type News } from './news';
 
 const W = 576;
 const H = 288;
@@ -52,12 +52,15 @@ export class GlassesView {
   }
 
   setNews(news: News) {
-    if (this.news?.generatedAt === news.generatedAt) return;
+    const stale = isStale(news);
+    if (this.news?.generatedAt === news.generatedAt && this.stale === stale) return;
     this.news = news;
+    this.stale = stale;
     // 기사를 읽는 중이면 그대로 두고, 목록으로 돌아갈 때 반영
     if (this.category < 0) this.draw();
   }
   private reading: News | null = null;
+  private stale = false;
 
   setMessage(message: string) {
     this.message = message;
@@ -83,7 +86,8 @@ export class GlassesView {
   }
 
   private homePage() {
-    const title = text(1, 'title', { x: 0, y: 0, w: 360, h: 36 }, '제약·바이오 브리핑');
+    const title = text(1, 'title', { x: 0, y: 0, w: W, h: 36 },
+      this.stale ? '[!] 뉴스 갱신 지연' : '제약·바이오 브리핑');
     const line = rule(2, 'line', 0, 38, W, 6);
     if (!this.news) {
       return {

@@ -1,6 +1,6 @@
 import './style.css';
 import { GlassesView } from './glasses';
-import { cachedNews, fetchNews, formatTime, type News } from './news';
+import { cachedNews, fetchNews, formatTime, isStale, type News } from './news';
 
 const status = document.querySelector<HTMLElement>('#status')!;
 const fresh = document.querySelector<HTMLElement>('#fresh')!;
@@ -20,7 +20,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 
 function render() {
   if (!news) return;
-  status.textContent = `${formatTime(news.generatedAt)} 갱신 · 매일 오전 11시 업데이트`
+  const stale = isStale(news);
+  status.classList.toggle('stale', stale);
+  status.textContent = `${formatTime(news.generatedAt)} 갱신 · ${stale ? '뉴스 갱신이 늦어지고 있습니다' : '매일 오전 11시 업데이트'}`
     + (news.failed.length ? ` · 출처 ${news.failed.length}곳 수집 실패` : '');
 
   fresh.textContent = `새 기사 ${news.categories.reduce((n, c) => n + c.items.filter((a) => a.isNew).length, 0)}건`;
@@ -53,7 +55,11 @@ async function refresh() {
     glasses?.setNews(news);
   } catch (e) {
     console.warn('뉴스 불러오기 실패', e);
-    if (!news) {
+    if (news) {
+      // 저장해 둔 뉴스를 보여주는 동안에도 갱신 지연 여부는 다시 확인
+      render();
+      glasses?.setNews(news);
+    } else {
       status.textContent = '뉴스를 불러오지 못했습니다. 서버가 켜져 있는지 확인해 주세요.';
       glasses?.setMessage('뉴스를 불러오지 못했습니다.\n서버와 네트워크를 확인해 주세요.');
     }

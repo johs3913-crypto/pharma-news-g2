@@ -7,11 +7,17 @@ on:
     # 10:52 예비 실행: 첫 예약이 누락되거나 실패한 날을 대비
     - cron: '52 1 * * *'
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: 테스트 알림 보내기
+        type: boolean
+        default: false
   push:
     branches: [main]
 
 permissions:
   contents: write # 마지막 단계에서 실행 시각을 기록
+  issues: write # 문제가 생기면 알림 글 작성
   pages: write
   id-token: write
 
@@ -56,3 +62,33 @@ jobs:
           git commit -m 'Record daily run'
           git pull --rebase origin main
           git push origin HEAD:main
+      # 실패하거나 기사가 크게 줄면 이슈로 알리고, 정상으로 돌아오면 이슈를 닫음
+      - name: Alert
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          STATUS: ${{ job.status }}
+          TEST: ${{ inputs.test_alert }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$TEST" = true ]; then
+            reason='테스트 알림입니다. 실제 문제는 없습니다.'
+          elif [ "$STATUS" != success ]; then
+            reason='뉴스 수집 또는 게시에 실패했습니다. 이전 뉴스가 그대로 표시됩니다.'
+          else
+            reason=$(node scripts/health.mjs)
+          fi
+          open=$(gh issue list --label news-alert --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$reason" ]; then
+            body="@$OWNER $reason"$'\n\n'"실행 기록: $RUN_URL"
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body "$body"
+            else
+              gh label create news-alert --color D93F0B --force
+              gh issue create --title '뉴스 업데이트 알림' --label news-alert --assignee "$OWNER" --body "$body"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment '정상으로 돌아왔습니다.'
+          fi

@@ -39,6 +39,11 @@ export function cachedNews(): News | null {
   }
 }
 
+/** 매일 오전 갱신되므로 26시간이 넘으면 업데이트가 멈춘 것으로 봄 */
+export function isStale(news: News): boolean {
+  return Date.now() - Date.parse(news.generatedAt) > 26 * 3_600_000;
+}
+
 const formatter = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });

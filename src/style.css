@@ -15,6 +15,7 @@ header > *, #tabs, main { max-width: 720px; margin-inline: auto; }
 h1 { margin-block: 0; font-size: 1.05rem; font-weight: 600; }
 #fresh { margin-block: 2px; min-height: 1.3em; font-size: 2rem; font-weight: 700; line-height: 1.3; }
 #status { margin-block: 0; font-size: .85rem; color: #c4ddd2; }
+#status.stale { color: #ffd27a; font-weight: 600; }
 nav { position: sticky; top: 0; z-index: 1; background: var(--bg); }
 #tabs { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px; scrollbar-width: none; }
 button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; font: inherit; font-size: .9rem; }

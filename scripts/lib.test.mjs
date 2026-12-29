@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { problem } from './health.mjs';
 import { buildCategories, hasSummary, isDue, isSameStory, parseDate, parseRss, shorten } from './lib.mjs';
 
 test('시간대 없는 날짜는 한국 시간', () => {
@@ -61,4 +62,11 @@ test('제목만 있는 기사는 제외', () => {
   assert.equal(hasSummary({ title, summary: '' }), false);
   assert.equal(hasSummary({ title, summary: `${title} Phil.Taylor Mon, 28/12/2026` }), false);
   assert.equal(hasSummary({ title, summary: '실제 기사 내용을 담은 요약문입니다. '.repeat(2) }), true);
+});
+
+test('수집 결과가 부실할 때만 알림', () => {
+  const news = (n, f) => ({ categories: [{ items: Array(n) }], failed: Array(f) });
+  assert.equal(problem(news(85, 1)), '');
+  assert.match(problem(news(12, 0)), /12건/);
+  assert.match(problem(news(85, 20)), /20곳/);
 });
