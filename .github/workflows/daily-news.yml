@@ -2,8 +2,10 @@ name: Daily news
 
 on:
   schedule:
-    # 01:47 UTC = 한국 시간 10:47. GitHub 예약 실행은 늦어질 수 있어 11시보다 조금 일찍 시작
-    - cron: '47 1 * * *'
+    # 한국 시간 10:40에 시작해 11시 전에 게시 (cron은 UTC 기준)
+    - cron: '40 1 * * *'
+    # 10:52 예비 실행: 첫 예약이 누락되거나 실패한 날을 대비
+    - cron: '52 1 * * *'
   workflow_dispatch:
   push:
     branches: [main]

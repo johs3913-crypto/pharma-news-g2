@@ -6,12 +6,31 @@ import {
 } from '@evenrealities/even_hub_sdk';
 import { formatTime, type News } from './news';
 
-const HEADER = { containerID: 1, containerName: 'header' };
-const BODY = { containerID: 2, containerName: 'body' };
-const LIST = { containerID: 3, containerName: 'list' };
 const W = 576;
 const H = 288;
-const HEADER_H = 40;
+const LINE = 27; // 글자 한 줄 높이
+
+/** 글자 폭 추정(px). 제목이 몇 줄인지, 오른쪽 정렬 위치를 어디로 할지 계산할 때 씀 */
+function textWidth(s: string): number {
+  let w = 0;
+  for (const c of s) w += /[\u1100-\uffff]/.test(c) ? 19 : c === ' ' ? 6 : /[A-Z]/.test(c) ? 14 : 11;
+  return w;
+}
+
+interface Box { x: number; y: number; w: number; h: number }
+
+function text(id: number, name: string, box: Box, content: string, extra: object = {}) {
+  return {
+    containerID: id, containerName: name,
+    xPosition: box.x, yPosition: box.y, width: box.w, height: box.h,
+    paddingLength: 4, content, isEventCapture: 0, ...extra,
+  };
+}
+
+/** 얇은 상자로 그린 가로줄 */
+function rule(id: number, name: string, x: number, y: number, w: number, color: number) {
+  return text(id, name, { x, y, w, h: 4 }, ' ', { paddingLength: 0, borderWidth: 2, borderColor: color });
+}
 
 /** 안경 화면: 분야 목록 → 기사 카드 */
 export class GlassesView {
@@ -63,52 +82,68 @@ export class GlassesView {
     });
   }
 
-  private header(content: string) {
-    return {
-      ...HEADER, xPosition: 0, yPosition: 0, width: W, height: HEADER_H,
-      paddingLength: 4, content, textColor: 2, isEventCapture: 0,
-    };
-  }
-
-  private body(content: string) {
-    return {
-      ...BODY, xPosition: 0, yPosition: HEADER_H, width: W, height: H - HEADER_H,
-      paddingLength: 4, content, isEventCapture: 1,
-    };
-  }
-
   private homePage() {
+    const title = text(1, 'title', { x: 0, y: 0, w: 360, h: 36 }, '제약·바이오 브리핑');
+    const line = rule(2, 'line', 0, 38, W, 6);
     if (!this.news) {
-      return { containerTotalNum: 2, textObject: [this.header('제약·바이오 브리핑'), this.body(this.message)] };
+      return {
+        containerTotalNum: 3,
+        textObject: [title, line, text(3, 'body', { x: 0, y: 50, w: W, h: H - 50 }, this.message, { isEventCapture: 1 })],
+      };
     }
-    const names = this.news.categories.map((c) => {
-      const fresh = c.items.filter((a) => a.isNew).length;
-      return `${c.name}  ${c.items.length}건${fresh ? ` (새 ${fresh})` : ''}`;
-    });
+    const cats = this.news.categories;
+    const fresh = (i: number) => cats[i].items.filter((a) => a.isNew).length;
+    const total = cats.reduce((n, _, i) => n + fresh(i), 0);
+    const [date, time] = formatTime(this.news.generatedAt).split(' ');
+    const names = cats.map((c, i) => `${c.name}  ${c.items.length}${fresh(i) ? ` · 새 ${fresh(i)}` : ''}`);
     return {
-      containerTotalNum: 2,
-      textObject: [this.header(`제약·바이오 브리핑   ${formatTime(this.news.generatedAt)} 갱신`)],
+      containerTotalNum: 5,
+      textObject: [
+        title,
+        line,
+        text(4, 'panel', { x: 384, y: 52, w: 188, h: 140 }, `오늘의 새 기사\n${total}건\n\n${date} ${time} 갱신`,
+          { paddingLength: 10, borderWidth: 2, borderColor: 8, borderRadius: 10, textColor: 3 }),
+        text(5, 'hint', { x: 384, y: 202, w: 188, h: 80 }, '탭: 열기\n두 번 탭: 종료', { paddingLength: 10, textColor: 1 }),
+      ],
       listObject: [{
-        ...LIST, xPosition: 0, yPosition: HEADER_H, width: W, height: H - HEADER_H, paddingLength: 4,
+        containerID: 3, containerName: 'list',
+        xPosition: 0, yPosition: 46, width: 372, height: H - 46, paddingLength: 2,
         itemContainer: { itemCount: names.length, itemWidth: 0, isItemSelectBorderEn: 1, itemName: names },
         isEventCapture: 1,
       }],
     };
   }
 
-  private articleText() {
+  private articlePage() {
     const cat = this.reading!.categories[this.category];
     const a = cat.items[this.index];
-    if (!a) return { header: cat.name, body: '최근 기사가 없습니다.\n\n두 번 탭하면 목록으로 돌아갑니다.' };
+    const top = text(1, 'title', { x: 0, y: 0, w: 380, h: 36 }, cat.name, { textColor: 2 });
+    if (!a) {
+      return {
+        containerTotalNum: 3,
+        textObject: [top, rule(2, 'line', 0, 38, W, 6),
+          text(3, 'body', { x: 0, y: 50, w: W, h: H - 50 }, '최근 기사가 없습니다.\n\n두 번 탭하면 목록으로 돌아갑니다.', { isEventCapture: 1 })],
+      };
+    }
+    const count = `${this.index + 1} / ${cat.items.length}`;
+    const countW = textWidth(count) + 12;
+    const lines = Math.min(3, Math.ceil((textWidth(a.title) * 1.06) / (W - 12)));
+    const bodyY = 50 + lines * LINE + 12;
+    const footY = H - 36;
     return {
-      header: `${cat.name}  ${this.index + 1}/${cat.items.length}   ${a.source.slice(0, 16)}  ${formatTime(a.time)}`,
-      body: a.summary ? `${a.title}\n\n${a.summary}` : a.title,
+      containerTotalNum: 7,
+      textObject: [
+        top,
+        text(2, 'count', { x: W - countW, y: 0, w: countW, h: 36 }, count, { textColor: 2 }),
+        // 읽은 위치를 보여주는 진행 막대
+        rule(3, 'track', 0, 38, W, 3),
+        rule(4, 'bar', 0, 38, Math.max(8, Math.round((W * (this.index + 1)) / cat.items.length)), 15),
+        text(5, 'headline', { x: 0, y: 48, w: W, h: lines * LINE + 8 }, a.title, { textColor: 4 }),
+        text(6, 'body', { x: 0, y: bodyY, w: W, h: footY - bodyY }, a.summary, { textColor: 3, isEventCapture: 1 }),
+        text(7, 'foot', { x: 0, y: footY, w: W, h: 36 },
+          `${a.isNew ? '[새 기사]  ' : ''}${a.source.slice(0, 20)} · ${formatTime(a.time)}`, { textColor: 1 }),
+      ],
     };
-  }
-
-  private articlePage() {
-    const t = this.articleText();
-    return { containerTotalNum: 2, textObject: [this.header(t.header), this.body(t.body)] };
   }
 
   private openCategory(i: number) {

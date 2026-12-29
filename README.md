@@ -15,7 +15,8 @@ PC가 11시에 꺼져 있었다면 다음에 `npm start`를 실행할 때 바로
 
 ## GitHub에서 자동 실행 (PC가 꺼져 있어도 됨)
 
-`.github/workflows/daily-news.yml`이 매일 10:47(한국 시간)에 뉴스를 모아 GitHub Pages에 올립니다.
+`.github/workflows/daily-news.yml`이 매일 10:40(한국 시간)에 뉴스를 모아 GitHub Pages에 올립니다.
+10:52에 예비로 한 번 더 실행합니다.
 
 1. GitHub에 공개 저장소를 만들고 이 폴더를 `main` 브랜치로 올립니다.
 2. 저장소의 Settings → Pages → Source를 **GitHub Actions**로 바꿉니다.
@@ -39,7 +40,6 @@ PC가 11시에 꺼져 있었다면 다음에 `npm start`를 실행할 때 바로
 
 ## 알아둘 점
 
-- 구글 뉴스에서 온 기사는 제목만 있고, 전문지 RSS에서 온 기사는 요약문도 있습니다.
-- 구글 뉴스 RSS는 개인적·비상업적 용도로만 쓸 수 있습니다. 앱을 공개 배포하려면 출처를 바꿔야 합니다.
-- `.ehpk`로 패키징하려면 뉴스를 고정 HTTPS 주소에 올리고, 빌드할 때 `VITE_NEWS_URL`로 지정한 뒤
-  그 주소를 `app.json`의 `whitelist`에 넣어야 합니다.
+- 제목과 요약문이 모두 있는 기사만 싣습니다. 출처는 전문지 RSS와 빙 뉴스 RSS입니다.
+- 뉴스 RSS는 대체로 개인적·비상업적 이용만 허용하므로, 앱을 공개 배포하려면 이용 조건을 확인하세요.
+- 안경용 설치 파일은 `npm run pack:app`으로 만듭니다. 올리기 전에 `app.json`의 `version`을 높이세요.

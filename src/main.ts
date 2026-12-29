@@ -3,6 +3,7 @@ import { GlassesView } from './glasses';
 import { cachedNews, fetchNews, formatTime, type News } from './news';
 
 const status = document.querySelector<HTMLElement>('#status')!;
+const fresh = document.querySelector<HTMLElement>('#fresh')!;
 const tabs = document.querySelector<HTMLElement>('#tabs')!;
 const articles = document.querySelector<HTMLElement>('#articles')!;
 
@@ -22,6 +23,8 @@ function render() {
   status.textContent = `${formatTime(news.generatedAt)} 갱신 · 매일 오전 11시 업데이트`
     + (news.failed.length ? ` · 출처 ${news.failed.length}곳 수집 실패` : '');
 
+  fresh.textContent = `새 기사 ${news.categories.reduce((n, c) => n + c.items.filter((a) => a.isNew).length, 0)}건`;
+
   tabs.replaceChildren(...news.categories.map((c, i) => {
     const b = el('button', '', `${c.name} ${c.items.length}`);
     b.setAttribute('aria-pressed', String(i === selected));
@@ -35,9 +38,10 @@ function render() {
     if (/^https?:\/\//.test(a.link)) card.href = a.link;
     card.target = '_blank';
     card.rel = 'noopener noreferrer';
-    card.append(el('h2', '', a.title));
-    if (a.summary) card.append(el('p', '', a.summary));
-    card.append(el('small', '', `${a.isNew ? '새 기사 · ' : ''}${a.source} · ${formatTime(a.time)}`));
+    const meta = el('div', 'meta', '');
+    if (a.isNew) meta.append(el('span', 'new', '새 기사'));
+    meta.append(el('span', '', `${a.source} · ${formatTime(a.time)}`));
+    card.append(meta, el('h2', '', a.title), el('p', '', a.summary));
     return card;
   }) : [el('p', 'empty', '최근 기사가 없습니다.')]));
 }

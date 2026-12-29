@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-ehpk/
 public/news.json
 public/news.json.tmp
 *.ehpk

@@ -1,4 +1,4 @@
-import { STOCK_NOISE } from './config.mjs';
+import { NOISE, STOCK_NOISE } from './config.mjs';
 
 const DAY = 86_400_000;
 const NAMED = {
@@ -26,24 +26,37 @@ export function parseDate(s) {
   return Date.parse(m ? `${m[1]}T${m[2]}+09:00` : s);
 }
 
+/** 빙 뉴스의 경유 링크에서 원문 주소를 꺼냄 */
+function unwrapBing(link) {
+  try {
+    const u = new URL(link);
+    return (/(^|\.)bing\.com$/.test(u.hostname) && u.searchParams.get('url')) || link;
+  } catch {
+    return link;
+  }
+}
+
 export function parseRss(xml) {
   return [...xml.matchAll(/<item[\s>][\s\S]*?<\/item>/g)].map(([item]) => {
     const tag = (n) => item.match(new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`))?.[1] ?? '';
     return {
       title: cleanText(tag('title')),
-      link: cleanText(tag('link')),
+      link: unwrapBing(cleanText(tag('link'))),
       summary: cleanText(tag('description')),
-      source: cleanText(tag('source')),
+      source: cleanText(tag('source') || tag('News:Source')).replace(/ on MSN$/i, '').replace(/ 뉴스$/, ''),
       time: parseDate(cleanText(tag('pubDate'))),
     };
   }).filter((a) => a.title && /^https?:\/\//.test(a.link) && Number.isFinite(a.time));
 }
 
 /** 기자 표기를 떼고, 안경 한 화면에 들어가도록 문장 단위로 자름 */
-export function shorten(text, max = 150) {
+export function shorten(text, max = 140) {
   const s = text
-    .replace(/^\s*[[(【][^\])】]{0,40}(기자|뉴스|신문|특파원)[^\])】]{0,20}[\])】]\s*/, '')
-    .replace(/^\S{2,10} \S{2,4} 기자\]?\s*/, '');
+    .replace(/^.{0,120}?기자\s*=\s*/, '') // "(서울=뉴스1) 홍길동 기자 = "
+    .replace(/^\s*[[(【][^\])】]{0,40}[\])】]\s*/, '')
+    .replace(/^\S{2,10} \S{2,4} 기자\]?\s*/, '')
+    .replace(/^3줄 요약\s*ㆍ?/, '')
+    .replace(/^[\s>◇■▲]+/, '');
   if (s.length <= max) return s;
   const cut = s.slice(0, max);
   const end = Math.max(cut.lastIndexOf('다.'), cut.lastIndexOf('. '));
@@ -66,24 +79,27 @@ export function isSameStory(a, b) {
   return common / Math.min(x.size, y.size) >= 0.42;
 }
 
+/** 요약문이 비었거나 제목을 되풀이할 뿐이면 false */
+export function hasSummary({ title, summary }) {
+  return shorten(summary).length >= 30 && !summary.startsWith(title.slice(0, 40));
+}
+
 export function belongs(article, cat, now) {
   if (article.time < now - cat.days * DAY || article.time > now + DAY) return false;
   if (Boolean(article.global) !== Boolean(cat.global)) return false;
+  if (!hasSummary(article) || NOISE.test(article.title)) return false;
   if (cat.exclude?.test(article.title)) return false;
   if (!cat.allowStock && STOCK_NOISE.test(article.title)) return false;
   return cat.match.test(article.title) || Boolean(cat.matchSummary && cat.match.test(article.summary));
 }
 
 /** 분야별로 기사를 고르고, 같은 기사는 앞선 분야에만 남김 */
-export function buildCategories(categories, feedArticles, googleArticles, now, max) {
+export function buildCategories(categories, feedArticles, searchArticles, now, max) {
   const used = [];
   return categories.map((cat) => {
-    const pool = [...feedArticles, ...(googleArticles[cat.id] ?? [])]
+    const pool = [...feedArticles, ...(searchArticles[cat.id] ?? [])]
       .filter((a) => belongs(a, cat, now))
-      // 같은 날 기사라면 요약문이 있는 쪽을 먼저
-      .sort((a, b) => Math.floor((now - a.time) / DAY) - Math.floor((now - b.time) / DAY)
-        || Number(Boolean(b.summary)) - Number(Boolean(a.summary))
-        || b.time - a.time);
+      .sort((a, b) => b.time - a.time);
     const items = [];
     for (const a of pool) {
       if (items.length >= max) break;

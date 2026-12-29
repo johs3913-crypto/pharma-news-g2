@@ -17,9 +17,8 @@ async function fetchRss(url) {
   return parseRss(xml);
 }
 
-function googleUrl(query, cat) {
-  const q = encodeURIComponent(`${query} when:${cat.days}d`);
-  return `https://news.google.com/rss/search?q=${q}&${cat.global ? 'hl=en-US&gl=US&ceid=US:en' : 'hl=ko&gl=KR&ceid=KR:ko'}`;
+function bingUrl(query, global) {
+  return `https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=rss&${global ? 'setlang=en&cc=US' : 'setlang=ko&cc=KR'}`;
 }
 
 export async function collect() {
@@ -42,21 +41,15 @@ export async function collect() {
     (await attempt(f.name, f.url)).map((a) => ({ ...a, source: f.name, global: f.global })),
   ))).flat();
 
-  const google = {};
+  const search = {};
   for (const cat of CATEGORIES) {
-    google[cat.id] = (await Promise.all(cat.queries.map((q) => attempt(`구글: ${q}`, googleUrl(q, cat)))))
+    search[cat.id] = (await Promise.all(cat.queries.map((q) => attempt(`빙: ${q}`, bingUrl(q, cat.global)))))
       .flat()
-      .map((a) => ({
-        ...a,
-        // 구글은 제목 끝에 " - 매체명"을 붙이고, 요약문 자리에는 제목을 반복함
-        title: a.source && a.title.endsWith(` - ${a.source}`) ? a.title.slice(0, -a.source.length - 3) : a.title,
-        summary: '',
-        global: cat.global,
-      }));
+      .map((a) => ({ ...a, global: cat.global }));
   }
 
   const now = Date.now();
-  const categories = buildCategories(CATEGORIES, feedArticles, google, now, MAX_PER_CATEGORY);
+  const categories = buildCategories(CATEGORIES, feedArticles, search, now, MAX_PER_CATEGORY);
   if (!categories.some((c) => c.items.length)) throw new Error('수집된 기사가 없어 기존 뉴스를 유지합니다');
 
   const news = { generatedAt: new Date(now).toISOString(), failed, categories };

@@ -8,7 +8,8 @@
     "build": "tsc && vite build",
     "start": "npm run build && node scripts/server.mjs",
     "sim": "evenhub-simulator http://localhost:5173",
-    "qr": "evenhub qr --port 5173"
+    "qr": "evenhub qr --port 5173",
+    "pack:app": "tsc && vite build --mode ehpk --outDir dist-ehpk && evenhub pack app.json dist-ehpk -o pharma-news.ehpk"
   },
   "keywords": [],
   "author": "",

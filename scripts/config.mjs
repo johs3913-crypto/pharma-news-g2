@@ -11,6 +11,20 @@ export const FEEDS = [
   { name: '청년의사', url: 'https://www.docdocdoc.co.kr/rss/allArticle.xml' },
   { name: '의학신문', url: 'https://www.bosa.co.kr/rss/allArticle.xml' },
   { name: '더바이오', url: 'https://www.thebionews.net/rss/allArticle.xml' },
+  { name: '프레스나인', url: 'https://www.press9.kr/rss/allArticle.xml' },
+  { name: '메디코파마', url: 'https://www.medicopharma.co.kr/rss/allArticle.xml' },
+  { name: '팜스투데이', url: 'https://www.pharmstoday.com/rss/allArticle.xml' },
+  { name: '메디소비자뉴스', url: 'https://www.medisobizanews.com/rss/allArticle.xml' },
+  { name: '메디컬투데이', url: 'https://www.mdtoday.co.kr/rss/allArticle.xml' },
+  { name: '라포르시안', url: 'https://www.rapportian.com/rss/allArticle.xml' },
+  { name: '바이오타임즈', url: 'https://www.biotimes.co.kr/rss/allArticle.xml' },
+  { name: '헬스코리아뉴스', url: 'https://www.hkn24.com/rss/allArticle.xml' },
+  { name: '메디칼업저버', url: 'https://www.monews.co.kr/rss/allArticle.xml' },
+  { name: '장업신문', url: 'https://www.jangup.com/rss/allArticle.xml' },
+  { name: 'Pharmaceutical Technology', url: 'https://www.pharmaceutical-technology.com/feed/', global: true },
+  { name: 'STAT', url: 'https://www.statnews.com/category/pharma/feed/', global: true },
+  { name: 'MedTech Dive', url: 'https://www.medtechdive.com/feeds/news/', global: true },
+  { name: 'FDA', url: 'https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml', global: true },
   { name: 'BioPharma Dive', url: 'https://www.biopharmadive.com/feeds/news/', global: true },
 ];
 
@@ -19,10 +33,13 @@ export const MAX_PER_CATEGORY = 12;
 /** 주가 단신은 회사 뉴스를 뺀 모든 분야에서 제외합니다. */
 export const STOCK_NOISE = /특징주|주가|株|브랜드\s?평판|급등|급락|상한가|하한가|장중|강세|약세|목표주가/;
 
+/** 모든 분야에서 제외: 채용, 칼럼, 사회공헌, 영상 등 */
+export const NOISE = /채용|칼럼|기부|봉사|성금|마일리지|메디컬투데이 TV|선택 기준|원리와 특징|피할 일|임상병리사|학회.*수상/;
+
 /**
  * 위에서부터 먼저 기사를 가져가며, 같은 기사는 한 분야에만 나옵니다.
  * - days: 며칠 전 기사까지 볼지
- * - queries: 구글 뉴스 검색어
+ * - queries: 빙 뉴스 검색어 (요약문이 함께 옴)
  * - match: 제목이 이 패턴에 맞아야 채택
  * - matchSummary: 요약문에만 나와도 채택
  * - exclude: 제목이 이 패턴에 맞으면 제외
@@ -32,11 +49,19 @@ export const CATEGORIES = [
     id: 'donggu',
     name: '동구바이오제약',
     days: 30,
-    queries: ['동구바이오제약', '동구바이오제약 GMP'],
+    queries: ['동구바이오제약', '동구바이오제약 실적', '동구바이오제약 신제품', '동구바이오제약 큐리언트'],
     match: /동구바이오/,
     matchSummary: true,
     allowStock: true,
-    exclude: /채용/,
+    exclude: /동구바이오.*(GMP|행정처분|업무정지)/i, // 아래 분야에서 다룸
+  },
+  {
+    id: 'donggu-gmp',
+    name: '동구바이오 GMP',
+    days: 180, // 소송처럼 오래 이어지는 사안이라 길게 봄
+    queries: ['동구바이오제약 GMP', '동구바이오제약 GMP 취소 소송', '동구바이오제약 GMP 항소', '동구바이오제약 식약처 행정처분'],
+    match: /동구바이오.*(GMP|적합판정|행정처분|업무정지|식약처|회수)|(GMP|적합판정|행정처분|업무정지|식약처|회수).*동구바이오/i,
+    allowStock: true,
   },
   {
     id: 'gmp',
@@ -48,8 +73,8 @@ export const CATEGORIES = [
   {
     id: 'booster',
     name: '스킨부스터',
-    days: 7,
-    queries: ['스킨부스터', '리쥬란 OR 쥬베룩 OR 리투오', '스킨부스터 허가 OR 수출'],
+    days: 14,
+    queries: ['스킨부스터', '스킨부스터 수출', '스킨부스터 허가', '리쥬란', '쥬베룩', '리투오', 'ECM 스킨부스터', '엑소좀 스킨부스터'],
     match: /스킨\s?부스터|리쥬란|쥬베룩|리투오|엑소좀|PDRN|PDLLA|ECM|세포외기질/i,
     exclude: /의원|원장|도움말|피부과.*(추천|주의)|이벤트/,
   },
@@ -57,7 +82,7 @@ export const CATEGORIES = [
     id: 'device',
     name: '미용의료기기',
     days: 7,
-    queries: ['미용의료기기', '클래시스 OR 파마리서치 OR 휴젤 OR 원텍', '보툴리눔 톡신', '필러 에스테틱 기업'],
+    queries: ['미용의료기기', '클래시스', '파마리서치', '휴젤', '원텍','보툴리눔 톡신', '필러 에스테틱 기업'],
     match: /미용\s?의료|미용\s?기기|에스테틱|톡신|보톡스|필러|클래시스|파마리서치|휴젤|원텍|제이시스|비올|대웅제약.*나보타|나보타|메디톡스|슈링크|울쎄라|써마지|리프팅|HIFU/i,
     exclude: /의원|원장|도움말|이벤트/,
   },
@@ -80,8 +105,7 @@ export const CATEGORIES = [
     name: '글로벌',
     days: 7, // 해외 매체는 주말·연휴에 기사가 적음
     global: true,
-    // 일반 검색은 주가·배당 기사가 많아 전문 매체로 한정
-    queries: ['site:fiercepharma.com', 'site:endpoints.news', 'site:statnews.com pharma', 'site:reuters.com pharma', 'FDA warning letter drug manufacturing'],
+    queries: ['FDA approval drug', 'pharmaceutical company', 'FDA warning letter drug manufacturing', 'botulinum toxin filler aesthetics', 'biotech acquisition'],
     match: /pharma|\b(FDA|EMA|C?GMP|GLP-1|Lilly|Novo|Pfizer|Merck|Roche|Novartis|AstraZeneca|Sanofi|AbbVie|trials?)\b|drug|biotech|vaccine|therap|aesthetic|\bfillers?\b|botox|toxin|clinical|medicine/i,
     exclude: /archives$|channel feed|investigation notice|class action|addiction|quit smoking|market size|market report|CAGR|forecast 20\d\d|dividend|outperforms|underperforms|shares (rise|fall|jump|drop)/i,
   },

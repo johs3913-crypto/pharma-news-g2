@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCategories, isDue, isSameStory, parseDate, parseRss, shorten } from './lib.mjs';
+import { buildCategories, hasSummary, isDue, isSameStory, parseDate, parseRss, shorten } from './lib.mjs';
 
 test('시간대 없는 날짜는 한국 시간', () => {
   assert.equal(new Date(parseDate('2026-12-29 18:15:08')).toISOString(), '2026-12-29T09:15:08.000Z');
@@ -31,7 +31,7 @@ test('같은 보도 판별', () => {
 
 test('같은 기사는 앞선 분야에만 배정', () => {
   const now = Date.now();
-  const a = { title: '가나 GMP 제약 이슈', summary: '', link: 'https://x', source: 's', time: now - 1000 };
+  const a = { title: '가나 GMP 제약 이슈', summary: '요약문입니다. '.repeat(5), link: 'https://x', source: 's', time: now - 1000 };
   const cats = [{ id: 'a', name: 'a', days: 1, match: /GMP/ }, { id: 'b', name: 'b', days: 1, match: /제약/ }];
   assert.deepEqual(buildCategories(cats, [a], {}, now, 5).map((c) => c.items.length), [1, 0]);
 });
@@ -43,4 +43,22 @@ test('오전 11시(KST) 기준 수집 시점', () => {
   assert.equal(isDue(iso('2026-12-28T11:00:05'), at('2026-12-29T11:00:00')), true);
   assert.equal(isDue(iso('2026-12-29T11:00:05'), at('2026-12-29T23:00:00')), false);
   assert.equal(isDue(undefined, Date.now()), true);
+});
+
+test('빙 뉴스: 원문 주소와 매체명', () => {
+  const [a] = parseRss('<item><title>A</title><link>http://www.bing.com/news/apiclick.aspx?ref=x&amp;url=https%3a%2f%2fx.kr%2f1&amp;c=2</link><pubDate>Mon, 28 Dec 2026 06:48:00 GMT</pubDate><News:Source>뉴스1 on MSN</News:Source></item>');
+  assert.equal(a.link, 'https://x.kr/1');
+  assert.equal(a.source, '뉴스1');
+});
+
+test('통신사 기자 표기 제거', () => {
+  assert.equal(shorten('(서울=뉴스1) 임여익 기자 = 첫 공급했다.'), '첫 공급했다.');
+  assert.equal(shorten('[서울=뉴시스]송종호 기자 = 첫 공급했다.'), '첫 공급했다.');
+});
+
+test('제목만 있는 기사는 제외', () => {
+  const title = 'Moderna drug hits the mark in rare disease';
+  assert.equal(hasSummary({ title, summary: '' }), false);
+  assert.equal(hasSummary({ title, summary: `${title} Phil.Taylor Mon, 28/12/2026` }), false);
+  assert.equal(hasSummary({ title, summary: '실제 기사 내용을 담은 요약문입니다. '.repeat(2) }), true);
 });
